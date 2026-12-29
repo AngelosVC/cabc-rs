@@ -2,6 +2,14 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to package
+        type: string
+        required: true
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 permissions:
   contents: read
 jobs:
@@ -9,13 +17,16 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     steps:
-      - run: pacman -Syu --noconfirm --needed git rust dbus zip
-      - uses: actions/checkout@v4
+      - run: pacman -Syu --noconfirm --needed git rust dbus zip gcc-libs
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
       - run: |
           useradd -m builder
           cp -r . /home/builder/project
           chown -R builder:builder /home/builder/project
-          runuser -u builder -- env HOME=/home/builder GITHUB_REF_NAME="$GITHUB_REF_NAME" bash -ec '
+          runuser -u builder -- env HOME=/home/builder GITHUB_REF_NAME="$RELEASE_TAG" bash -ec '
             cd /home/builder/project
             cargo fmt --check
             cargo clippy --locked --all-targets -- -D warnings
@@ -43,6 +54,6 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS
           args=()
-          if [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then args+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+          if [[ "$RELEASE_TAG" == *-beta.* ]]; then args+=(--prerelease); fi
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --generate-notes "${args[@]}" ./*
