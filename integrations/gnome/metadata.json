@@ -1,0 +1,7 @@
+{
+  "uuid": "cabc-rs@cabc-rs.local",
+  "name": "CABC Rust — Local Luma",
+  "description": "Sample the primary display for adaptive brightness. Only the mean luma leaves GNOME Shell over the session bus.",
+  "shell-version": ["51"],
+  "version": 1
+}

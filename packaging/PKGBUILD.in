@@ -1,0 +1,25 @@
+pkgname=cabc-rs-bin
+pkgver=@ARCH_VERSION@
+pkgrel=1
+pkgdesc='Content-adaptive laptop backlight control with a GNOME 51 integration'
+arch=('x86_64')
+license=('GPL-3.0-or-later')
+depends=('glibc' 'gcc-libs' 'systemd')
+optdepends=('gnome-shell: GNOME 51 integration' 'grim: experimental wlroots support')
+provides=("cabc-rs=$pkgver")
+conflicts=('cabc-rs')
+options=('!strip' '!debug')
+_version='@VERSION@'
+source=("cabc-rs-$_version-linux-x86_64.tar.gz")
+sha256sums=('@CHECKSUM@')
+
+package() {
+    cd "cabc-rs-$_version"
+    install -Dm755 cabc-rs "$pkgdir/usr/bin/cabc-rs"
+    install -Dm644 systemd/cabc-rs.service "$pkgdir/usr/lib/systemd/user/cabc-rs.service"
+    sed -i 's|%h/.local/bin/cabc-rs|/usr/bin/cabc-rs|' "$pkgdir/usr/lib/systemd/user/cabc-rs.service"
+    local ext="$pkgdir/usr/share/gnome-shell/extensions/cabc-rs@cabc-rs.local"
+    install -Dm644 -t "$ext" integrations/gnome/{metadata.json,extension.js}
+    install -Dm644 -t "$pkgdir/usr/share/doc/cabc-rs" README.md README.es.md BENCHMARKS.md config.example.toml
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

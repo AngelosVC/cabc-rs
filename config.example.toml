@@ -1,0 +1,9 @@
+# ~/.config/cabc-rs/config.toml — all keys are optional
+backend = "auto"  # auto, gnome, x11, grim
+device = "auto"   # or a single name from /sys/class/backlight
+interval_ms = 2000
+min_factor = 0.35
+threshold = 0.03
+delta_luma = 12.0
+fade_ms = 1000
+steps = 4

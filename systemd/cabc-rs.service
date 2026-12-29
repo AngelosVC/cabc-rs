@@ -1,0 +1,16 @@
+[Unit]
+Description=Content-adaptive backlight control
+PartOf=graphical-session.target
+After=cabc-native.service cabc4l.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/cabc-rs run
+Restart=on-abnormal
+RestartSec=5
+NoNewPrivileges=yes
+UMask=0077
+LimitCORE=0
+
+[Install]
+WantedBy=graphical-session.target

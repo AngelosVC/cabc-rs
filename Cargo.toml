@@ -1,0 +1,17 @@
+[package]
+name = "cabc-rs"
+version = "0.1.0-beta.1"
+edition = "2024"
+description = "Content-adaptive laptop backlight control for Linux"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+zbus = "5"
+x11rb = { version = "0.13", features = ["randr"] }
+
+[profile.release]
+strip = true
+lto = "thin"
