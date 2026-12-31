@@ -13,11 +13,12 @@ pub fn login<'a>(bus: &Connection, dest: &'a str) -> Result<Proxy<'a>> {
         .build()?)
 }
 
+pub fn available(session: &Proxy) -> Result<bool> {
+    Ok(session.get_property::<bool>("Active")? && !session.get_property::<bool>("LockedHint")?)
+}
+
 pub fn check_session(session: &Proxy) -> Result<()> {
-    ensure!(
-        session.get_property::<bool>("Active")? && !session.get_property::<bool>("LockedHint")?,
-        "inactive or locked"
-    );
+    ensure!(available(session)?, "inactive or locked");
     Ok(())
 }
 

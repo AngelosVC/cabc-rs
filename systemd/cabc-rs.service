@@ -6,8 +6,9 @@ After=cabc-native.service cabc4l.service
 [Service]
 Type=simple
 ExecStart=%h/.local/bin/cabc-rs run
-Restart=on-abnormal
-RestartSec=5
+Restart=on-failure
+RestartSec=15
+WatchdogSec=150
 NoNewPrivileges=yes
 UMask=0077
 LimitCORE=0

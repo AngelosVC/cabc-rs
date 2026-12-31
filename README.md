@@ -1,5 +1,8 @@
 # cabc-rs
 
+[![Rust checks](https://github.com/AngelosVC/cabc-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/AngelosVC/cabc-rs/actions/workflows/ci.yml)
+[Download beta.2](https://github.com/AngelosVC/cabc-rs/releases/tag/v0.1.0-beta.2) · [Release notes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
 [Español](README.es.md) · Linux x86-64 · GPL-3.0-or-later · Beta
 
 Content-adaptive backlight control for laptops. A dark scene dims the panel;
@@ -26,22 +29,22 @@ Download one installer from Releases. Verify the relevant SHA-256 digest
 against `SHA256SUMS`. Choose one installation method. A previous user install
 overrides system-wide files; remove it before switching to pacman.
 
-**Arch / CachyOS** (current system): `sudo pacman -U ./cabc-rs-bin-0.1.0beta1-1-x86_64.pkg.tar.zst`.
+**Arch / CachyOS** (current system): `sudo pacman -U ./cabc-rs-bin-0.1.0beta2-1-x86_64.pkg.tar.zst`.
 Use `/usr/bin/cabc-rs` for the checks below. Remove with `sudo pacman -R cabc-rs-bin`
 after stopping the service and disabling the extension.
 
-**Linux x86-64 with compatible glibc and systemd**:
+**Linux x86-64 with glibc 2.39 or newer and systemd**:
 
 ```sh
-tar -xzf cabc-rs-0.1.0-beta.1-linux-x86_64.tar.gz
-cd cabc-rs-0.1.0-beta.1
+tar -xzf cabc-rs-0.1.0-beta.2-linux-x86_64.tar.gz
+cd cabc-rs-0.1.0-beta.2
 ./install.sh
 ```
 
 Both installers include the GNOME extension. The separate extension ZIP is
 only for standalone extension updates. Continue with the login and checks below.
 
-## Build from source and test without changing brightness
+## Optional: build from source
 
 Use current stable Rust with Cargo. Review the extension before enabling it:
 GNOME extensions execute inside the compositor.
@@ -51,7 +54,10 @@ cargo build --release --locked
 sh install.sh --gnome  # omit --gnome outside GNOME
 ```
 
-Installation is per-user and does not start the daemon. On GNOME 51, log out
+## Activate the integration and check it
+
+The per-user installer checks GNOME Shell 51 before installing the extension.
+On X11 it skips automatic extension installation. On GNOME 51 Wayland, log out
 and back in after installing, then run:
 
 ```sh
@@ -66,8 +72,18 @@ For any supported session, test from an unlocked desktop:
 ```
 
 Switch between dark and light windows. The second command prints five values
-from 0 to 255. Both commands request real samples but never write brightness.
-Stop the Rust daemon first: only one client can own the sampling name.
+from 0 to 255. Neither command writes brightness. Only `sample` requires the
+daemon to be stopped. With the daemon running, `doctor` checks its health
+instead of requesting a second sample.
+
+## Diagnostics and upgrades
+
+Run `~/.local/bin/cabc-rs status` for the running version, cycle status and
+age. A nonzero exit means there is no recent healthy cycle. `locked-or-inactive`
+is expected while locked. `retrying` means a cycle failed. See the journal.
+After upgrading with the same installation method, run `systemctl --user
+daemon-reload` and `systemctl --user restart cabc-rs.service` if already enabled.
+The beta.1 GNOME extension is unchanged.
 
 ## Enable
 
@@ -106,8 +122,9 @@ Optional settings: copy [config.example.toml](config.example.toml) to
   `$XDG_STATE_HOME/cabc-rs` (default `~/.local/state/cabc-rs`). On restart,
   the reference is reused only if brightness still matches. No luma is stored.
 - `run` checks logind active and lock hints. If sampling fails, it pauses
-  writes and retries. See the journal for errors; an active unit alone does
-  not prove that measurements are arriving.
+  writes and retries. Three consecutive failed cycles rebuild connections and
+  the sampling backend. Reconnect delays range from 5 to 60 seconds. A 150 s
+  systemd watchdog covers a stalled main loop. Session locks do not count as failures.
 - GNOME renders a snapshot up to 192 pixels on its longest side in memory.
   The Shell helper encodes to a memory stream; only the numeric mean goes to
   Rust. No ScreenCast session, portal, indicator manipulation, image files or

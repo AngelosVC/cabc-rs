@@ -3,10 +3,20 @@ set -eu
 cd "$(dirname "$0")"
 [ "$(id -u)" != 0 ] || { echo 'Install as your desktop user.' >&2; exit 1; }
 case "${1:-}" in
-    "") case ":${XDG_CURRENT_DESKTOP:-}:" in *:GNOME:*) set -- --gnome ;; esac ;;
+    "") if [ "${XDG_SESSION_TYPE:-}" != x11 ]; then
+            case ":${XDG_CURRENT_DESKTOP:-}:" in *:GNOME:*) set -- --gnome ;; esac
+        fi ;;
     --gnome) ;;
     *) echo 'Usage: sh install.sh [--gnome]' >&2; exit 2 ;;
 esac
+if [ "${1:-}" = --gnome ]; then
+    version=$(LC_ALL=C gnome-shell --version 2>/dev/null || true)
+    case "$version" in
+        "GNOME Shell 51"|"GNOME Shell 51."*) ;;
+        *) echo "This extension requires GNOME Shell 51; detected: ${version:-unknown}. No files installed." >&2
+           exit 1 ;;
+    esac
+fi
 if [ -f Cargo.toml ]; then
     cargo build --locked --release --target-dir target
     bin=target/release/cabc-rs

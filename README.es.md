@@ -1,5 +1,8 @@
 # cabc-rs
 
+[![Pruebas en Rust](https://github.com/AngelosVC/cabc-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/AngelosVC/cabc-rs/actions/workflows/ci.yml)
+[Descargar beta.2](https://github.com/AngelosVC/cabc-rs/releases/tag/v0.1.0-beta.2) · [Cambios](CHANGELOG.md) · [Contribuir](CONTRIBUTING.md) · [Seguridad](SECURITY.md)
+
 [English](README.md) · Linux x86-64 · GPL-3.0-or-later · Beta
 
 Regula la retroiluminación del portátil según el contenido. Las escenas oscuras
@@ -30,25 +33,25 @@ sistema; retírala antes de pasar a pacman.
 **CachyOS / Arch actualizado:**
 
 ```sh
-sudo pacman -U ./cabc-rs-bin-0.1.0beta1-1-x86_64.pkg.tar.zst
+sudo pacman -U ./cabc-rs-bin-0.1.0beta2-1-x86_64.pkg.tar.zst
 ```
 
 Usa `/usr/bin/cabc-rs` en las comprobaciones siguientes. Para desinstalar
 este paquete, detén el servicio, desactiva la extensión y ejecuta
 `sudo pacman -R cabc-rs-bin`.
 
-**Linux x86-64 con glibc compatible y systemd:**
+**Linux x86-64 con glibc 2.39 o posterior y systemd:**
 
 ```sh
-tar -xzf cabc-rs-0.1.0-beta.1-linux-x86_64.tar.gz
-cd cabc-rs-0.1.0-beta.1
+tar -xzf cabc-rs-0.1.0-beta.2-linux-x86_64.tar.gz
+cd cabc-rs-0.1.0-beta.2
 ./install.sh
 ```
 
 Ambos incluyen la extensión para GNOME. El ZIP independiente sirve para
 actualizar solo la extensión. Continúa con el inicio de sesión y las pruebas.
 
-## Compilar desde el código fuente y comprobar sin cambiar el brillo
+## Opcional: compilar desde el código fuente
 
 Usa Rust estable actualizado y Cargo. Revisa la extensión: se ejecuta dentro
 de GNOME Shell. Desde la raíz del repositorio:
@@ -58,7 +61,12 @@ sh install.sh --gnome
 ```
 
 Fuera de GNOME usa `sh install.sh`. El instalador no inicia el servicio.
-En GNOME 51, tras cerrar sesión y volver a entrar, ejecuta:
+
+## Activar la integración y comprobar el funcionamiento
+
+El instalador de usuario verifica GNOME Shell 51 antes de instalar la extensión.
+En X11 omite su instalación automática. En GNOME 51 Wayland, tras cerrar sesión
+y volver a entrar, ejecuta:
 
 ```sh
 gnome-extensions enable cabc-rs@cabc-rs.local
@@ -72,8 +80,17 @@ En cualquier entorno compatible, antes de iniciar el servicio:
 ```
 
 Alterna ventanas claras y oscuras. Deberías ver valores entre 0 y 255.
-Estos comandos toman muestras reales sin escribir el brillo. Solo puede
-ejecutarse un cliente Rust a la vez.
+Estos comandos no escriben el brillo. Solo `sample` requiere detener el servicio.
+Con el servicio activo, `doctor` consulta su estado sin tomar otra muestra.
+
+## Diagnóstico y actualización
+
+`~/.local/bin/cabc-rs status` muestra la versión en ejecución y los segundos
+desde la última comprobación. Si no hay un ciclo correcto reciente, devuelve
+un código distinto de cero. `locked-or-inactive` indica una pausa por bloqueo
+o inactividad y `retrying` indica un fallo. Tras actualizar con el mismo método,
+ejecuta `systemctl --user daemon-reload` y, si ya estaba habilitado,
+`systemctl --user restart cabc-rs.service`. La extensión de la beta.1 sigue igual.
 
 ## Activación opcional
 
@@ -113,7 +130,10 @@ por dispositivo. Al reiniciar se recupera la referencia solo si el brillo sigue
 igual. No se guarda la luminosidad ni la imagen.
 
 El servicio consulta el estado de bloqueo y actividad de logind. Si una muestra
-falla, suspende los ajustes y reintenta. Revisa el registro si no responde.
+falla, suspende los ajustes y reintenta. Tras tres ciclos fallidos reconstruye
+las conexiones y el método de captura, con esperas de 5 a 60 s. El bloqueo de
+sesión no cuenta como fallo. Si el bucle se atasca durante 150 s, systemd
+reinicia el proceso. Revisa el registro si no responde.
 En GNOME la extensión procesa en memoria una imagen de hasta 192 píxeles por el
 lado largo. Solo envía el promedio por D-Bus. No usa ScreenCast, portal ni
 oculta indicadores. Otro programa de la misma cuenta podría adquirir el nombre

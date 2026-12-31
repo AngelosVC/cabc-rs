@@ -15,7 +15,7 @@ dir="$work/cabc-rs-$version"
 archive="cabc-rs-$version-linux-x86_64.tar.gz"
 mkdir -p "$out" "$dir"/{systemd,integrations/gnome}
 install -m755 target/distribution/release/cabc-rs install.sh uninstall.sh "$dir/"
-install -m644 README*.md LICENSE config.example.toml BENCHMARKS.md "$dir/"
+install -m644 README*.md LICENSE config.example.toml BENCHMARKS.md CHANGELOG.md CONTRIBUTING.md SECURITY.md "$dir/"
 install -m644 systemd/cabc-rs.service "$dir/systemd/"
 install -m644 integrations/gnome/{extension.js,metadata.json} "$dir/integrations/gnome/"
 tar --owner=0 --group=0 --numeric-owner -C "$work" -czf "$work/$archive" "cabc-rs-$version"
@@ -25,7 +25,7 @@ sed -e "s/@ARCH_VERSION@/${version/-beta./beta}/g" -e "s/@VERSION@/$version/g" \
     -e "s/@CHECKSUM@/$sum/g" packaging/PKGBUILD.in > "$work/PKGBUILD"
 (
     cd "$work"
-    export PKGEXT=.pkg.tar.zst PKGDEST="$work" PACKAGER='cabc-rs contributors'
+    export PKGEXT=.pkg.tar.zst PKGDEST="$work" PACKAGER='AngelosVC <124272941+AngelosVC@users.noreply.github.com>'
     makepkg --clean --noconfirm
     sha256sum "$archive" *.zip *.pkg.tar.zst > SHA256SUMS
     sha256sum -c SHA256SUMS

@@ -1,5 +1,6 @@
 mod algorithm;
 mod backend;
+mod health;
 mod panel;
 use algorithm::{Config, Controller};
 use anyhow::{Context, Result, bail, ensure};
@@ -33,27 +34,34 @@ fn main() -> Result<()> {
     let cmd = args.next().unwrap_or_default();
     if matches!(cmd.as_str(), "" | "-h" | "--help") {
         println!(
-            "cabc-rs {}\n  doctor       check panel, configuration and backend\n  sample [N]   print N luma values (read-only)\n  run          control the panel via logind",
+            "cabc-rs {}\n  status       query daemon health\n  doctor       check panel, configuration and daemon or backend\n  sample [N]   print N luma values (read-only, daemon stopped)\n  run          control the panel via logind",
             env!("CARGO_PKG_VERSION")
         );
         return Ok(());
     }
     let count = match cmd.as_str() {
         "sample" => args.next().unwrap_or_else(|| "1".into()).parse::<u32>()?,
-        "doctor" | "run" => 1,
+        "doctor" | "run" | "status" => 1,
         _ => bail!("unknown command; see --help"),
     };
     ensure!(count > 0 && args.next().is_none(), "see --help");
+    if cmd == "status" {
+        ensure!(health::report()?, "daemon not running");
+        return Ok(());
+    }
     let cfg = config()?;
     if cmd == "doctor" {
         println!("{cfg:?}");
         let panel = panel::Panel::open(&cfg.device)?;
         println!("{} {}/{}", panel.name, panel.read()?, panel.max);
+        if health::report()? {
+            return Ok(());
+        }
     }
-    let source = backend::Source::open(&cfg.backend)?;
-    let bus = backend::session()?;
     let interval = Duration::from_millis(cfg.interval_ms);
     if cmd != "run" {
+        let source = backend::Source::open(&cfg.backend)?;
+        let bus = backend::session()?;
         for i in 0..count {
             if i > 0 {
                 sleep(interval);
@@ -62,7 +70,35 @@ fn main() -> Result<()> {
         }
         return Ok(());
     }
-    check_other_services(&bus)?;
+    // Fail fast on conflicting controllers before entering the reconnect loop.
+    let first = backend::session()?;
+    check_other_services(&first)?;
+    let mut initial = Some(first);
+    let mut delay = 5;
+    loop {
+        let started = Instant::now();
+        let result = match initial.take() {
+            Some(bus) => run(&cfg, interval, bus),
+            None => backend::session().and_then(|bus| {
+                check_other_services(&bus)?;
+                run(&cfg, interval, bus)
+            }),
+        };
+        if let Err(err) = result {
+            if started.elapsed() > Duration::from_secs(120) {
+                delay = 5;
+            }
+            eprintln!("reconnecting in {delay}s: {err:#}");
+            health::watchdog();
+            sleep(Duration::from_secs(delay));
+            delay = (delay * 2).min(60);
+        }
+    }
+}
+
+fn run(cfg: &Config, interval: Duration, bus: zbus::blocking::Connection) -> Result<()> {
+    let health = health::Health::publish(&bus)?;
+    let source = backend::Source::open(&cfg.backend)?;
     let panel = panel::Panel::open(&cfg.device)?;
     let system = Builder::system()?
         .method_timeout(Duration::from_secs(5))
@@ -78,13 +114,23 @@ fn main() -> Result<()> {
     let path = dir.join(format!("{}.state", panel.name));
     let mut saved = fs::read_to_string(&path).unwrap_or_default();
     let mut state = Controller::restore(&saved, panel.read()?, panel.max);
-    let mut paused = false;
+    let mut failures = 0;
     loop {
         let start = Instant::now();
+        health::watchdog();
+        ensure!(
+            !bus.is_closed() && !system.is_closed(),
+            "D-Bus disconnected"
+        );
+        if !panel::available(&session)? {
+            health.update("locked-or-inactive");
+            failures = 0;
+            sleep(interval);
+            continue;
+        }
         let result = (|| -> Result<()> {
-            panel::check_session(&session)?;
             let luma = source.sample(&bus)?;
-            panel.apply(&session, &cfg, &mut state, luma)?;
+            panel.apply(&session, cfg, &mut state, luma)?;
             if let Some(next) = state.snapshot()
                 && next != saved
             {
@@ -96,13 +142,20 @@ fn main() -> Result<()> {
             Ok(())
         })();
         if let Err(e) = result {
-            if !paused {
+            failures += 1;
+            health.update("retrying");
+            if failures == 1 {
                 eprintln!("paused: {e:#}");
             }
-            paused = true;
-        } else if paused {
-            eprintln!("resumed");
-            paused = false;
+            if failures >= 3 {
+                return Err(e.context("three consecutive failures"));
+            }
+        } else {
+            if failures > 0 {
+                eprintln!("resumed");
+            }
+            failures = 0;
+            health.update("running");
         }
         sleep(interval.saturating_sub(start.elapsed()));
     }

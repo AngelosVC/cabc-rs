@@ -31,9 +31,10 @@ jobs:
             cargo fmt --check
             cargo clippy --locked --all-targets -- -D warnings
             dbus-run-session -- cargo test --locked -- --include-ignored
-            bash packaging/release.sh'
+            bash packaging/release.sh
+            if test -f tests/installer.sh; then bash tests/installer.sh dist/*.tar.gz; fi'
           cp -r /home/builder/project/dist .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: linux
           path: dist/*
@@ -44,7 +45,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: linux
           path: dist

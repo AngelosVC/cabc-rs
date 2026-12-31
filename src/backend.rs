@@ -16,10 +16,14 @@ pub enum Source {
     Grim,
 }
 
-pub fn session() -> Result<Connection> {
-    let bus = Builder::session()?
+pub fn connect() -> Result<Connection> {
+    Ok(Builder::session()?
         .method_timeout(Duration::from_secs(5))
-        .build()?;
+        .build()?)
+}
+
+pub fn session() -> Result<Connection> {
+    let bus = connect()?;
     bus.request_name_with_flags(
         "org.cabcrs.Client",
         zbus::fdo::RequestNameFlags::DoNotQueue.into(),
